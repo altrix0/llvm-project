@@ -215,14 +215,20 @@ private:
                 decrypted = builder.CreateSub(val, builder.getInt8(key));
                 break;
             case EncryptionType::MULTI_LAYER:
-                // Reverse the multi-layer encryption
-                for (int k = keys.size() - 1; k >= 0; --k) {
-                    decrypted = builder.CreateXor(decrypted, builder.getInt8(keys[k]));
+                // Reverse the multi-layer encryption in exact reverse order
+                // Layer 3 reverse: XOR with third key
+                decrypted = builder.CreateXor(decrypted, builder.getInt8(keys[2]));
+                
+                // Layer 2 reverse: Subtract rotation based on position and second key
+                {
                     auto *idx = builder.CreateTrunc(i, int8Ty);
                     auto *rot = builder.CreateAnd(idx, builder.getInt8(0x0F));
                     rot = builder.CreateAdd(rot, builder.getInt8(keys[1]));
                     decrypted = builder.CreateSub(decrypted, rot);
                 }
+                
+                // Layer 1 reverse: XOR with first key
+                decrypted = builder.CreateXor(decrypted, builder.getInt8(keys[0]));
                 break;
         }
 

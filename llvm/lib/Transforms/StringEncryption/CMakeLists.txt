@@ -1,12 +1,12 @@
-add_llvm_library(LLVMStringEncryption MODULE
+add_llvm_library(LLVMStringEncryption MODULE BUILDTREE_ONLY
   StringEncryptionPass.cpp
 
   PLUGIN_TOOL
   opt
 )
 
-# Minimal linking - only what we absolutely need
-target_link_libraries(LLVMStringEncryption PRIVATE
-  LLVMCore
-  LLVMSupport
+# Make this a true plugin that doesn't link LLVM libraries statically
+# to avoid duplicate CommandLine option registration
+set_target_properties(LLVMStringEncryption PROPERTIES
+  LINK_FLAGS "-Wl,--as-needed"
 )
