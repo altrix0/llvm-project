@@ -88,9 +88,14 @@ static bool runBogusCodeTransformation(Function &F, ObfuscationMetrics &metrics)
   }
   
   // Collect instructions to process (to avoid iterator invalidation)
+  // Skip PHI nodes - they must remain grouped at the top of basic blocks
   SmallVector<Instruction *, 16> ToProcess;
   for (auto &B : F) {
     for (auto &I : B) {
+      // Skip PHI nodes to avoid breaking LLVM IR invariants
+      if (isa<PHINode>(I))
+        continue;
+      
       if (I.getType()->isIntegerTy()) {
         ToProcess.push_back(&I);
       }
@@ -104,7 +109,15 @@ static bool runBogusCodeTransformation(Function &F, ObfuscationMetrics &metrics)
   // Insert junk operations after integer-producing instructions
   for (auto *I : ToProcess) {
     IRBuilder<> builder(I->getParent());
-    builder.SetInsertPoint(I->getNextNode());
+    
+    // Ensure we insert after all PHI nodes in the block
+    Instruction *insertPoint = I->getNextNode();
+    if (!insertPoint) {
+      // If this is the last instruction (terminator), skip it
+      continue;
+    }
+    
+    builder.SetInsertPoint(insertPoint);
     
     // Randomly select junk type for variety
     int junkType = junkTypeDist(rng);
